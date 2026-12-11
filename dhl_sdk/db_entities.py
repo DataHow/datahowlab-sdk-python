@@ -884,12 +884,21 @@ class Experiment(BaseModel, DataBaseEntity):
         {'var1': {"timestamps": [1,2,3], "values": [1.1, 2.2, 3.3]},
         'var2': {"timestamps": [1,2,3], "values": [10.1, 12.2, 33.3]}}
 
+        An experiment taken from `dataset.experiments` is read again by id first,
+        because a dataset lists its experiments without their variables.
         """
 
-        if key_by == "code":
-            warn_on_shared_codes(self.variables, f"Experiment '{self.name}'")
+        source = self
+        if self.id and not self.instances:
+            # pylint: disable=protected-access
+            source = Experiment.requests(client._client).get(self.id)
 
-        return self._get_data_inner(client, self.variables, self.instances, key_by)
+        if key_by == "code":
+            warn_on_shared_codes(source.variables, f"Experiment '{self.name}'")
+
+        return source._get_data_inner(
+            client, source.variables, source.instances, key_by
+        )
 
     def _get_data_inner(
         self,
