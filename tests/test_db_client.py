@@ -848,6 +848,34 @@ class TestExperimentGetData(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.experiment.get_data(self.client, key_by="name")
 
+    def test_experiment_listed_by_a_dataset_is_read_by_id_first(self):
+        stored = self.experiment.model_copy(update={"id": "exp-id"})
+        listed = stored.model_copy(update={"variables": [], "instances": []})
+
+        with patch.object(Experiment, "requests") as requests:
+            requests.return_value.get.return_value = stored
+            data = listed.get_data(self.client, key_by="id")
+
+        requests.return_value.get.assert_called_once_with("exp-id")
+        self.assertEqual(set(data), {"volume-z-id", "volume-w-id", "glc-id"})
+        self.assertEqual(listed.variables, [])
+
+    def test_experiment_with_its_variables_is_not_read_again(self):
+        stored = self.experiment.model_copy(update={"id": "exp-id"})
+
+        with patch.object(Experiment, "requests") as requests:
+            stored.get_data(self.client, key_by="id")
+
+        requests.assert_not_called()
+
+    def test_unsaved_experiment_without_variables_returns_no_data(self):
+        unsaved = self.experiment.model_copy(update={"variables": [], "instances": []})
+
+        with patch.object(Experiment, "requests") as requests:
+            self.assertEqual(unsaved.get_data(self.client), {})
+
+        requests.assert_not_called()
+
     def test_shared_code_warning_points_at_the_caller(self):
         with self.assertWarns(UserWarning) as caught:
             self.experiment.get_data(self.client)
